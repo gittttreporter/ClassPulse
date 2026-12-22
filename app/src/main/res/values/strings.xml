@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">ClassPulse</string>
+    <string name="auth_headline">Classroom pulse, simplified</string>
+    <string name="auth_subhead">Homework attachments, exam samples, shared class calendars, and parent visibility for teachers, students, and families.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="offline_banner">Offline Mode • Viewing cached assignments</string>
+</resources>

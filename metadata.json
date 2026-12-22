@@ -1,0 +1,6 @@
+{
+  "name": "ClassPulse",
+  "description": "Minimalist classroom homework, evaluation calendar, and real-time progress tracker for teachers, students, and parents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

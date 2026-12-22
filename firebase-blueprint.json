@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing role and private account metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Full display name of the user." },
+        "email": { "type": "string", "description": "Private user email address." },
+        "role": { "type": "string", "enum": ["teacher", "student", "parent"], "description": "User role." },
+        "studentCode": { "type": "string", "description": "Unique parent-link code assigned to student accounts." },
+        "linkedStudentIds": { "type": "array", "description": "Bounded list of linked student UIDs for parent accounts." },
+        "linkedParentIds": { "type": "array", "description": "Bounded list of linked parent UIDs for student accounts." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "ClassCode": {
+      "title": "ClassCode",
+      "description": "Direct-lookup join code document mapping a classroom code to its classroom metadata.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Unique uppercase alphanumeric join code." },
+        "classroomId": { "type": "string", "description": "Target classroom document ID." },
+        "classroomName": { "type": "string", "description": "Classroom display title." },
+        "subject": { "type": "string", "description": "Subject name." },
+        "teacherId": { "type": "string", "description": "Owner teacher UID." },
+        "teacherName": { "type": "string", "description": "Teacher display name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." }
+      },
+      "required": ["code", "classroomId", "classroomName", "subject", "teacherId", "teacherName", "createdAt"]
+    },
+    "StudentLink": {
+      "title": "StudentLink",
+      "description": "Direct-lookup link document allowing parents with a student code to link to their child.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Secret student link code." },
+        "studentId": { "type": "string", "description": "Student Firebase Auth UID." },
+        "studentName": { "type": "string", "description": "Student display name." },
+        "classroomIds": { "type": "array", "description": "Classroom IDs the student is enrolled in." },
+        "assignmentIds": { "type": "array", "description": "Assignment IDs visible to the student." },
+        "evaluationIds": { "type": "array", "description": "Evaluation IDs visible to the student." },
+        "progressIds": { "type": "array", "description": "Homework progress IDs created by the student." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["code", "studentId", "studentName", "classroomIds", "assignmentIds", "evaluationIds", "progressIds", "createdAt", "updatedAt"]
+    },
+    "ParentLink": {
+      "title": "ParentLink",
+      "description": "Verified link record connecting a parent UID to a student UID.",
+      "type": "object",
+      "properties": {
+        "parentId": { "type": "string", "description": "Parent Firebase Auth UID." },
+        "studentId": { "type": "string", "description": "Linked student Firebase Auth UID." },
+        "studentName": { "type": "string", "description": "Student display name." },
+        "code": { "type": "string", "description": "Student link code used for verification." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." }
+      },
+      "required": ["parentId", "studentId", "studentName", "code", "createdAt"]
+    },
+    "Cohort": {
+      "title": "Cohort",
+      "description": "Shared class cohort connecting teachers across different subjects for cross-subject exam and project calendar visibility.",
+      "type": "object",
+      "properties": {
+        "cohortKey": { "type": "string", "description": "Normalized uppercase cohort key." },
+        "displayName": { "type": "string", "description": "Human-readable class cohort name." },
+        "teacherUids": { "type": "array", "description": "UIDs of teachers teaching subjects in this cohort." },
+        "examProjectEvalIds": { "type": "array", "description": "Evaluation IDs of exams and projects in this cohort." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["cohortKey", "displayName", "teacherUids", "examProjectEvalIds", "createdAt", "updatedAt"]
+    },
+    "Classroom": {
+      "title": "Classroom",
+      "description": "A teacher-owned classroom containing enrolled student and linked parent UIDs.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Classroom name." },
+        "subject": { "type": "string", "description": "Academic subject." },
+        "section": { "type": "string", "description": "Optional section or period." },
+        "cohortGroup": { "type": "string", "description": "Class cohort group shared across subjects." },
+        "cohortKey": { "type": "string", "description": "Normalized cohort key." },
+        "classCode": { "type": "string", "description": "Join code for students." },
+        "teacherId": { "type": "string", "description": "Teacher Firebase Auth UID." },
+        "teacherName": { "type": "string", "description": "Teacher display name." },
+        "studentUids": { "type": "array", "description": "Enrolled student UIDs." },
+        "parentUids": { "type": "array", "description": "Linked parent UIDs." },
+        "assignmentIds": { "type": "array", "description": "Assignment IDs belonging to this classroom." },
+        "evaluationIds": { "type": "array", "description": "Evaluation IDs belonging to this classroom." },
+        "lastJoinedClassCode": { "type": "string", "description": "Optional code proof during student join." },
+        "lastLinkedStudentId": { "type": "string", "description": "Optional student UID proof during parent sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["name", "subject", "classCode", "teacherId", "teacherName", "studentUids", "parentUids", "assignmentIds", "evaluationIds", "createdAt", "updatedAt"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "A student's enrollment in a classroom, mirroring linked parent UIDs.",
+      "type": "object",
+      "properties": {
+        "classroomId": { "type": "string", "description": "Classroom ID." },
+        "classroomName": { "type": "string", "description": "Classroom name." },
+        "subject": { "type": "string", "description": "Subject name." },
+        "classCode": { "type": "string", "description": "Classroom join code." },
+        "teacherId": { "type": "string", "description": "Teacher UID." },
+        "teacherName": { "type": "string", "description": "Teacher display name." },
+        "studentId": { "type": "string", "description": "Student UID." },
+        "studentName": { "type": "string", "description": "Student display name." },
+        "parentUids": { "type": "array", "description": "Linked parent UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["classroomId", "classroomName", "subject", "classCode", "teacherId", "teacherName", "studentId", "studentName", "parentUids", "createdAt", "updatedAt"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "A homework assignment created by a teacher for a classroom with optional attachments.",
+      "type": "object",
+      "properties": {
+        "classroomId": { "type": "string", "description": "Classroom ID." },
+        "classroomName": { "type": "string", "description": "Classroom name." },
+        "subject": { "type": "string", "description": "Academic subject." },
+        "teacherId": { "type": "string", "description": "Teacher UID." },
+        "teacherName": { "type": "string", "description": "Teacher name." },
+        "title": { "type": "string", "description": "Homework title." },
+        "description": { "type": "string", "description": "Homework instructions." },
+        "attachments": { "type": "array", "description": "Encoded attachments (Label|URI or URL)." },
+        "dueDateMillis": { "type": "integer", "description": "Due date epoch milliseconds." },
+        "studentUids": { "type": "array", "description": "Enrolled student UIDs." },
+        "parentUids": { "type": "array", "description": "Linked parent UIDs." },
+        "lastLinkedStudentId": { "type": "string", "description": "Optional student UID proof during parent sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["classroomId", "classroomName", "subject", "teacherId", "teacherName", "title", "description", "attachments", "dueDateMillis", "studentUids", "parentUids", "createdAt", "updatedAt"]
+    },
+    "Evaluation": {
+      "title": "Evaluation",
+      "description": "A scheduled calendar evaluation with optional exam sample and cross-subject teacher visibility for exams and projects.",
+      "type": "object",
+      "properties": {
+        "classroomId": { "type": "string", "description": "Classroom ID." },
+        "classroomName": { "type": "string", "description": "Classroom name." },
+        "subject": { "type": "string", "description": "Academic subject." },
+        "teacherId": { "type": "string", "description": "Teacher UID." },
+        "teacherName": { "type": "string", "description": "Teacher display name." },
+        "cohortKey": { "type": "string", "description": "Normalized class cohort key for cross-subject schedule visibility." },
+        "title": { "type": "string", "description": "Evaluation title." },
+        "evaluationType": { "type": "string", "enum": ["quiz", "exam", "project", "lab", "presentation"], "description": "Category of evaluation." },
+        "notes": { "type": "string", "description": "Topics covered and preparation notes." },
+        "examSampleText": { "type": "string", "description": "Optional sample exam questions or study guide." },
+        "examSampleAttachments": { "type": "array", "description": "Optional sample files or reference links." },
+        "scheduledDateMillis": { "type": "integer", "description": "Scheduled date/time in epoch milliseconds." },
+        "durationMinutes": { "type": "integer", "description": "Estimated duration in minutes." },
+        "studentUids": { "type": "array", "description": "Enrolled student UIDs." },
+        "parentUids": { "type": "array", "description": "Linked parent UIDs." },
+        "examProjectTeacherUids": { "type": "array", "description": "Other teachers in the same cohort who can see exams and projects." },
+        "lastLinkedStudentId": { "type": "string", "description": "Optional student UID proof during parent sync." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["classroomId", "classroomName", "subject", "teacherId", "teacherName", "title", "evaluationType", "notes", "examSampleAttachments", "scheduledDateMillis", "durationMinutes", "studentUids", "parentUids", "examProjectTeacherUids", "createdAt", "updatedAt"]
+    },
+    "HomeworkProgress": {
+      "title": "HomeworkProgress",
+      "description": "Private student homework finished state visible strictly to the student and their linked parents.",
+      "type": "object",
+      "properties": {
+        "assignmentId": { "type": "string", "description": "Parent assignment ID." },
+        "classroomId": { "type": "string", "description": "Classroom ID." },
+        "studentId": { "type": "string", "description": "Student UID." },
+        "studentName": { "type": "string", "description": "Student display name." },
+        "parentUids": { "type": "array", "description": "Linked parent UIDs." },
+        "completed": { "type": "boolean", "description": "Whether the student marked homework finished." },
+        "completedAtMillis": { "type": "integer", "description": "Epoch millis when marked finished (0 if pending)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["assignmentId", "classroomId", "studentId", "studentName", "parentUids", "completed", "completedAtMillis", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/classCodes/{code}": {
+      "schema": { "$ref": "#/entities/ClassCode" },
+      "description": "Direct-get lookup mapping classroom join codes to classroom IDs."
+    },
+    "/studentLinks/{code}": {
+      "schema": { "$ref": "#/entities/StudentLink" },
+      "description": "Direct-get lookup mapping student link codes to student IDs."
+    },
+    "/parentLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/ParentLink" },
+      "description": "Verified parent-to-student links keyed by parentId_studentId."
+    },
+    "/cohorts/{cohortKey}": {
+      "schema": { "$ref": "#/entities/Cohort" },
+      "description": "Shared class cohorts for cross-subject exam and project visibility among teachers."
+    },
+    "/classrooms/{classroomId}": {
+      "schema": { "$ref": "#/entities/Classroom" },
+      "description": "Teacher-created classrooms with enrolled students and linked parents."
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Student classroom enrollments keyed by classroomId_studentId."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Homework assignments scoped to classroom members."
+    },
+    "/evaluations/{evaluationId}": {
+      "schema": { "$ref": "#/entities/Evaluation" },
+      "description": "Calendar evaluations scheduled by teachers with exam sample support."
+    },
+    "/homeworkProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/HomeworkProgress" },
+      "description": "Student homework completion status readable only by the student and linked parents."
+    }
+  }
+}

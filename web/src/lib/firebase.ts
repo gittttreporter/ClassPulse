@@ -1,0 +1,116 @@
+import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import {
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  type Firestore,
+} from 'firebase/firestore';
+
+export const SHARED_PROJECT_ID = 'gen-lang-client-0222920160';
+export const SHARED_DATABASE_ID = 'ai-studio-android-classpul-b8606959-3d91-4d4e-9c37-f2f42727e63c';
+const RUNTIME_CONFIG_KEY = 'classpulse_web_firebase_config_v1';
+
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+  databaseId: string;
+}
+
+function readStoredConfig(): Partial<FirebaseWebConfig> {
+  try {
+    const raw = window.localStorage.getItem(RUNTIME_CONFIG_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<FirebaseWebConfig>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function getEffectiveFirebaseConfig(): FirebaseWebConfig {
+  const stored = readStoredConfig();
+  return {
+    apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || stored.apiKey || '').trim(),
+    authDomain: (
+      import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+      stored.authDomain ||
+      `${SHARED_PROJECT_ID}.firebaseapp.com`
+    ).trim(),
+    projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || stored.projectId || SHARED_PROJECT_ID).trim(),
+    storageBucket: (
+      import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
+      stored.storageBucket ||
+      `${SHARED_PROJECT_ID}.firebasestorage.app`
+    ).trim(),
+    messagingSenderId: (
+      import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
+      stored.messagingSenderId ||
+      '188845445411'
+    ).trim(),
+    appId: (import.meta.env.VITE_FIREBASE_APP_ID || stored.appId || '').trim(),
+    databaseId: (import.meta.env.VITE_FIREBASE_DATABASE_ID || stored.databaseId || SHARED_DATABASE_ID).trim(),
+  };
+}
+
+export function saveRuntimeFirebaseConfig(config: FirebaseWebConfig): void {
+  window.localStorage.setItem(RUNTIME_CONFIG_KEY, JSON.stringify(config));
+}
+
+export function clearRuntimeFirebaseConfig(): void {
+  window.localStorage.removeItem(RUNTIME_CONFIG_KEY);
+}
+
+export function isFirebaseConfigured(): boolean {
+  const cfg = getEffectiveFirebaseConfig();
+  return Boolean(cfg.apiKey && cfg.projectId && cfg.appId && cfg.databaseId);
+}
+
+export interface FirebaseClients {
+  app: FirebaseApp;
+  auth: Auth;
+  db: Firestore;
+  googleProvider: GoogleAuthProvider;
+  databaseId: string;
+}
+
+let cachedClients: FirebaseClients | null = null;
+
+export function getFirebaseClients(): FirebaseClients | null {
+  if (!isFirebaseConfigured()) return null;
+  if (cachedClients) return cachedClients;
+
+  const cfg = getEffectiveFirebaseConfig();
+  const app =
+    getApps().length > 0
+      ? getApps()[0]
+      : initializeApp({
+          apiKey: cfg.apiKey,
+          authDomain: cfg.authDomain,
+          projectId: cfg.projectId,
+          storageBucket: cfg.storageBucket,
+          messagingSenderId: cfg.messagingSenderId,
+          appId: cfg.appId,
+        });
+
+  const auth = getAuth(app);
+  const db = initializeFirestore(
+    app,
+    {
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    },
+    cfg.databaseId
+  );
+
+  const googleProvider = new GoogleAuthProvider();
+  googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+  cachedClients = { app, auth, db, googleProvider, databaseId: cfg.databaseId };
+  return cachedClients;
+}
