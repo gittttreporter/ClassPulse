@@ -39,3 +39,16 @@ A responsive **React + TypeScript + Vite** web app in `/web/` that connects to t
 - **Shared Cross-Subject Calendar & Exam Samples**: Teachers see their own evaluations plus **Exams & Projects** scheduled by other teachers sharing the same cohort, including full exam sample text and links.
 - **Teacher Analytics**: Workload and resource coverage across subjects without exposing private student completion ticks.
 - **Dark Mode, Offline Cache & Alerts**: Persistent Light/Dark/System theme toggle, Firestore IndexedDB multi-tab offline caching, and optional browser deadline notifications.
+
+---
+
+## Deploying with GitHub Pages
+
+The workflow at `/.github/workflows/static.yml` automatically builds `/web` and deploys `/web/dist` to GitHub Pages on every push to `main` touching `web/` (or manually from the **Actions** tab).
+
+1. **Enable GitHub Pages**: In your repository, go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+2. **Add Secrets (optional but recommended)**: Go to **Settings → Secrets and variables → Actions → Repository secrets** and add:
+   - `VITE_FIREBASE_API_KEY`
+   - `VITE_FIREBASE_APP_ID`
+   *(The shared project ID and named Firestore database ID are already defaulted in the workflow.)*
+3. **Authorize Domain in Firebase Auth**: In Firebase Console → **Authentication → Settings → Authorized domains**, add `<your-github-username>.github.io` so Google Sign-In works on your live site.
