@@ -1,15 +1,20 @@
 import React, { useState } from 'react';
-import { BookOpen, GraduationCap, KeyRound, LogIn, ShieldCheck, Users } from 'lucide-react';
+import { BookOpen, ExternalLink, GraduationCap, KeyRound, LogIn, ShieldCheck, Users } from 'lucide-react';
 import {
   getEffectiveFirebaseConfig,
+  parseFirebaseConfigSnippet,
   saveRuntimeFirebaseConfig,
   SHARED_DATABASE_ID,
   SHARED_PROJECT_ID,
 } from '../lib/firebase';
 import { USER_ROLE_META, type UserRole } from '../types/models';
 
+const CONSOLE_SETTINGS_URL = `https://console.firebase.google.com/project/${SHARED_PROJECT_ID}/settings/general`;
+const CONSOLE_AUTH_URL = `https://console.firebase.google.com/project/${SHARED_PROJECT_ID}/authentication/settings`;
+
 export const FirebaseSetupView: React.FC = () => {
   const initial = getEffectiveFirebaseConfig();
+  const [snippet, setSnippet] = useState('');
   const [apiKey, setApiKey] = useState(initial.apiKey);
   const [appId, setAppId] = useState(initial.appId);
   const [authDomain, setAuthDomain] = useState(initial.authDomain);
@@ -19,10 +24,21 @@ export const FirebaseSetupView: React.FC = () => {
   const [databaseId, setDatabaseId] = useState(initial.databaseId || SHARED_DATABASE_ID);
   const [error, setError] = useState('');
 
+  const handleSnippetChange = (raw: string) => {
+    setSnippet(raw);
+    const parsed = parseFirebaseConfigSnippet(raw);
+    if (parsed.apiKey) setApiKey(parsed.apiKey);
+    if (parsed.appId) setAppId(parsed.appId);
+    if (parsed.authDomain) setAuthDomain(parsed.authDomain);
+    if (parsed.projectId) setProjectId(parsed.projectId);
+    if (parsed.storageBucket) setStorageBucket(parsed.storageBucket);
+    if (parsed.messagingSenderId) setMessagingSenderId(parsed.messagingSenderId);
+  };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!apiKey.trim() || !appId.trim() || !projectId.trim()) {
-      setError('API Key, Project ID, and Web App ID are required.');
+    if (!apiKey.trim() || !projectId.trim()) {
+      setError('API Key and Project ID are required.');
       return;
     }
     saveRuntimeFirebaseConfig({
@@ -37,6 +53,8 @@ export const FirebaseSetupView: React.FC = () => {
     window.location.reload();
   };
 
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+
   return (
     <div className="auth-wrapper">
       <form className="auth-card stack" onSubmit={handleSave}>
@@ -45,13 +63,44 @@ export const FirebaseSetupView: React.FC = () => {
             <KeyRound size={26} />
           </div>
           <h1 className="auth-title" style={{ fontSize: '1.65rem' }}>
-            Connect Shared Firebase Project
+            Set Up Firebase Login
           </h1>
-          <p className="auth-subhead" style={{ marginBottom: 0 }}>
-            Add your Web App keys from Firebase Console (<strong>Project Settings → Add Web App</strong>) for{' '}
-            <span className="mono">{SHARED_PROJECT_ID}</span>, or copy <span className="mono">.env.example</span> to{' '}
-            <span className="mono">.env</span>.
+          <p className="auth-subhead" style={{ marginBottom: 10 }}>
+            Paste your Web App config from Firebase Console for{' '}
+            <span className="mono">{SHARED_PROJECT_ID}</span> to enable Google Sign-In and live sync with Android.
           </p>
+          <div className="row" style={{ gap: 8 }}>
+            <a
+              href={CONSOLE_SETTINGS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-tonal btn-sm"
+            >
+              <ExternalLink size={14} />
+              1. Get Web Config
+            </a>
+            <a
+              href={CONSOLE_AUTH_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-tonal btn-sm"
+            >
+              <ExternalLink size={14} />
+              2. Authorize “{currentHost}”
+            </a>
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="fb-snippet">Quick Paste firebaseConfig (optional)</label>
+          <textarea
+            id="fb-snippet"
+            className="textarea mono"
+            style={{ minHeight: 74, fontSize: '0.8rem' }}
+            value={snippet}
+            onChange={(e) => handleSnippetChange(e.target.value)}
+            placeholder={'const firebaseConfig = {\n  apiKey: "AIza...",\n  appId: "1:..."\n};'}
+          />
         </div>
 
         <div className="field">
@@ -67,14 +116,13 @@ export const FirebaseSetupView: React.FC = () => {
         </div>
 
         <div className="field">
-          <label htmlFor="fb-app-id">Web App ID</label>
+          <label htmlFor="fb-app-id">Web App ID (optional, recommended)</label>
           <input
             id="fb-app-id"
             className="input mono"
             value={appId}
             onChange={(e) => setAppId(e.target.value)}
             placeholder="1:188845445411:web:..."
-            required
           />
         </div>
 
@@ -117,7 +165,7 @@ export const FirebaseSetupView: React.FC = () => {
 
         <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
           <ShieldCheck size={18} />
-          Save & Connect to ClassPulse
+          Save & Enable Firebase Login
         </button>
       </form>
     </div>
@@ -126,10 +174,11 @@ export const FirebaseSetupView: React.FC = () => {
 
 export const SignInView: React.FC<{
   onSignInGoogle: () => Promise<void>;
+  onSignInRedirect: () => Promise<void>;
   onResetConfig?: () => void;
   isSigningIn: boolean;
   error: string | null;
-}> = ({ onSignInGoogle, onResetConfig, isSigningIn, error }) => (
+}> = ({ onSignInGoogle, onSignInRedirect, onResetConfig, isSigningIn, error }) => (
   <div className="auth-wrapper">
     <div className="auth-card">
       <div className="brand-mark">
@@ -144,21 +193,54 @@ export const SignInView: React.FC<{
         cohort calendars, and keep student progress private between students and parents.
       </p>
 
-      <button
-        type="button"
-        className="btn btn-primary"
-        style={{ width: '100%', minHeight: 50 }}
-        onClick={onSignInGoogle}
-        disabled={isSigningIn}
-      >
-        <LogIn size={19} />
-        {isSigningIn ? 'Signing in...' : 'Sign in with Google'}
-      </button>
+      <div className="stack" style={{ gap: 10 }}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ width: '100%', minHeight: 50 }}
+          onClick={onSignInGoogle}
+          disabled={isSigningIn}
+        >
+          <LogIn size={19} />
+          {isSigningIn ? 'Signing in...' : 'Sign in with Google'}
+        </button>
+
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          style={{ width: '100%' }}
+          onClick={onSignInRedirect}
+          disabled={isSigningIn}
+        >
+          Popups blocked? Use redirect sign-in
+        </button>
+      </div>
 
       {error && (
-        <p className="error-text" style={{ marginTop: 14, marginBottom: 0 }}>
-          {error}
-        </p>
+        <div
+          className="card"
+          style={{
+            marginTop: 14,
+            padding: 12,
+            boxShadow: 'none',
+            background: 'var(--status-overdue-bg)',
+            borderColor: 'var(--status-overdue)',
+          }}
+        >
+          <p className="error-text" style={{ margin: 0, lineHeight: 1.45 }}>
+            {error}
+          </p>
+          <a
+            href={CONSOLE_AUTH_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="small"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 8, color: 'var(--status-overdue)', fontWeight: 700 }}
+          >
+            <ExternalLink size={13} />
+            Open Firebase Auth Settings
+          </a>
+        </div>
       )}
 
       <div className="row-between" style={{ marginTop: 22 }}>

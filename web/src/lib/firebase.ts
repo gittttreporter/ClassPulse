@@ -1,5 +1,11 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+  type Auth,
+} from 'firebase/auth';
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -67,7 +73,54 @@ export function clearRuntimeFirebaseConfig(): void {
 
 export function isFirebaseConfigured(): boolean {
   const cfg = getEffectiveFirebaseConfig();
-  return Boolean(cfg.apiKey && cfg.projectId && cfg.appId && cfg.databaseId);
+  return Boolean(cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.databaseId);
+}
+
+export function parseFirebaseConfigSnippet(raw: string): Partial<FirebaseWebConfig> {
+  const extract = (key: string): string | undefined => {
+    const match = raw.match(new RegExp(`["']?${key}["']?\\s*[:=]\\s*["']([^"']+)["']`));
+    return match?.[1]?.trim();
+  };
+  const result: Partial<FirebaseWebConfig> = {};
+  const fields: (keyof FirebaseWebConfig)[] = [
+    'apiKey',
+    'authDomain',
+    'projectId',
+    'storageBucket',
+    'messagingSenderId',
+    'appId',
+  ];
+  for (const field of fields) {
+    const val = extract(field);
+    if (val) result[field] = val;
+  }
+  return result;
+}
+
+export function formatAuthError(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string'
+      ? (err as { code: string }).code
+      : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+
+  switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Domain "${host}" is not authorized for Google Sign-In. Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In is disabled in Firebase Console. Enable Google under Authentication → Sign-in method.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the sign-in popup. Trying redirect sign-in instead…';
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in window was closed before completing login. Please try again.';
+    case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+    case 'auth/invalid-api-key':
+      return 'Invalid Firebase Web API Key. Click "Edit Config" and verify your key from Firebase Console.';
+    case 'auth/network-request-failed':
+      return 'Network error while signing in. Check your internet connection and try again.';
+    default:
+      return err instanceof Error ? err.message : 'Google Sign-In failed.';
+  }
 }
 
 export interface FirebaseClients {
@@ -85,19 +138,24 @@ export function getFirebaseClients(): FirebaseClients | null {
   if (cachedClients) return cachedClients;
 
   const cfg = getEffectiveFirebaseConfig();
-  const app =
-    getApps().length > 0
-      ? getApps()[0]
-      : initializeApp({
-          apiKey: cfg.apiKey,
-          authDomain: cfg.authDomain,
-          projectId: cfg.projectId,
-          storageBucket: cfg.storageBucket,
-          messagingSenderId: cfg.messagingSenderId,
-          appId: cfg.appId,
-        });
+  const firebaseOptions: Record<string, string> = {
+    apiKey: cfg.apiKey,
+    authDomain: cfg.authDomain,
+    projectId: cfg.projectId,
+    storageBucket: cfg.storageBucket,
+    messagingSenderId: cfg.messagingSenderId,
+  };
+  if (cfg.appId) {
+    firebaseOptions.appId = cfg.appId;
+  }
+
+  const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseOptions);
 
   const auth = getAuth(app);
+  void setPersistence(auth, browserLocalPersistence).catch(() => {
+    // Fallback gracefully if storage is restricted (e.g., strict private browsing)
+  });
+
   const db = initializeFirestore(
     app,
     {

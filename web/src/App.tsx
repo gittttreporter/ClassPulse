@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   BarChart3,
   Bell,
@@ -20,7 +27,12 @@ import {
   UserPlus,
   WifiOff,
 } from 'lucide-react';
-import { clearRuntimeFirebaseConfig, getFirebaseClients, isFirebaseConfigured } from './lib/firebase';
+import {
+  clearRuntimeFirebaseConfig,
+  formatAuthError,
+  getFirebaseClients,
+  isFirebaseConfigured,
+} from './lib/firebase';
 import { checkUpcomingDeadlineAlerts, requestWebNotificationPermission } from './lib/notifications';
 import {
   createAssignment,
@@ -149,9 +161,12 @@ export function App() {
     };
   }, []);
 
-  // Auth subscription
+  // Auth subscription + redirect result completion
   useEffect(() => {
     if (!clients) return;
+    void getRedirectResult(clients.auth).catch((err) => {
+      setAuthError(formatAuthError(err));
+    });
     return onAuthStateChanged(clients.auth, (user) => {
       setAuthUser(user);
       setAuthReady(true);
@@ -275,8 +290,30 @@ export function App() {
           try {
             await signInWithPopup(clients.auth, clients.googleProvider);
           } catch (err) {
-            setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+            const code =
+              err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+            if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-browser') {
+              setAuthError(formatAuthError(err));
+              try {
+                await signInWithRedirect(clients.auth, clients.googleProvider);
+                return;
+              } catch (redirectErr) {
+                setAuthError(formatAuthError(redirectErr));
+              }
+            } else {
+              setAuthError(formatAuthError(err));
+            }
           } finally {
+            setIsSigningIn(false);
+          }
+        }}
+        onSignInRedirect={async () => {
+          setAuthError(null);
+          setIsSigningIn(true);
+          try {
+            await signInWithRedirect(clients.auth, clients.googleProvider);
+          } catch (err) {
+            setAuthError(formatAuthError(err));
             setIsSigningIn(false);
           }
         }}
